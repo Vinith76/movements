@@ -84,27 +84,18 @@ BIRD_COOLDOWN_SECONDS = float(os.getenv("SCAREX_BIRD_COOLDOWN", 10.0))
 WATCHDOG_TIMEOUT = 3.0  # seconds
 
 # ==============================================================================
-# Hardware GPIO Pin Configuration (BCM numbering for Raspberry Pi 5)
+# ESP32 Motor Bridge Configuration (ESP32 GPIO numbering, not Raspberry Pi GPIO)
 # ==============================================================================
 GPIO_PINS = {
-    # DC Motors (H-Bridge L298N / TB6612)
-    "motor_left_forward": 17,
-    "motor_left_backward": 27,
-    "motor_right_forward": 22,
-    "motor_right_backward": 23,
-    
-    # Ultrasonic Distance Sensor (HC-SR04)
-    "ultrasonic_trigger": 24,
-    "ultrasonic_echo": 25,
-    
-    # Pan/Tilt or Camera Servo
-    "servo_camera": 18,
-    
-    # Status Indicator LEDs & Buzzer
-    "led_status": 5,
-    "led_scare": 6,
-    "buzzer": 12
+    "wheel_left_enable": 25, "wheel_left_in1": 26, "wheel_left_in2": 27,
+    "wheel_right_in1": 14, "wheel_right_in2": 12, "wheel_right_enable": 13,
+    "flap_in1": 4, "flap_in2": 16, "flap_enable": 17,
 }
+ESP32_PORT = os.getenv("SCAREX_ESP32_PORT", "")
+ESP32_BAUD = int(os.getenv("SCAREX_ESP32_BAUD", 115200))
+MAX_DRIVE_SPEED = max(0, min(255, int(os.getenv("SCAREX_MAX_DRIVE_SPEED", 255))))
+DEFAULT_DRIVE_SPEED = max(0, min(MAX_DRIVE_SPEED, int(os.getenv("SCAREX_DEFAULT_DRIVE_SPEED", 160))))
+FLAP_SPEED = max(0, min(255, int(os.getenv("SCAREX_FLAP_SPEED", 180))))
 
 # ==============================================================================
 # Audio Deterrence Player Settings

@@ -231,6 +231,7 @@ class DecisionEngine:
     def reset_emergency_stop(self):
         with self.lock:
             self.emergency_stopped = False
+            hardware.reset_emergency_stop()
             print("[DecisionEngine] Emergency stop cleared. Monitoring can resume.")
 
     def set_system_enabled(self, enabled: bool):

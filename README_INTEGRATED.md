@@ -17,7 +17,7 @@ Welcome to the **ScareX Integrated Autonomous Surveillance System**. This projec
                     │                                                         │
                     │   command_server.py (Flask REST API :9000/command)      │
                     │   ├── audio.py (Local speaker playback via pygame)      │
-                    │   ├── hardware.py (gpiozero motor/servo controller)     │
+                    │   ├── hardware.py (USB serial bridge to ESP32 motors)   │
                     │   └── Watchdog Safety (Halts motors on comms loss)      │
                     └────────────────────────────┬────────────────────────────┘
                                                  │
@@ -74,7 +74,7 @@ The Raspberry Pi 5 is strictly a lightweight edge capture and hardware actuation
    - Raspberry Pi OS (Bookworm, 64-bit)
    - Raspberry Pi Camera Module connected via CSI ribbon cable
    - Speaker connected via 3.5mm jack or USB / I2S amplifier
-   - Motor driver (e.g. L298N) and pan/tilt servo connected to GPIO
+   - ESP32 connected to the Pi by USB, with the L298N motor drivers wired to the ESP32
 
 2. **Installation on the Pi:**
    ```bash
@@ -87,7 +87,7 @@ The Raspberry Pi 5 is strictly a lightweight edge capture and hardware actuation
    
    # Install edge dependencies:
    sudo apt-get update
-   sudo apt-get install -y python3-pip python3-picamera2 python3-gpiozero python3-pygame
+   sudo apt-get install -y python3-pip python3-picamera2 python3-pygame
    pip install -r raspberry_pi/requirements.txt --break-system-packages
    ```
 
@@ -110,7 +110,40 @@ The Raspberry Pi 5 is strictly a lightweight edge capture and hardware actuation
 - `opencv-python-headless>=4.8.0`
 - `numpy>=1.24.0`
 - `pygame>=2.5.0` (Audio deterrent player)
-- `gpiozero>=2.0` (Actuator and sensor abstraction)
+- `pyserial>=3.5` (USB serial bridge to the ESP32 motor controller)
+
+## ESP32 Motor Bridge Wiring and Flashing
+
+The Pi does not drive motors through GPIO. Connect the ESP32 to the Pi with a
+USB data cable; `raspberry_pi/hardware.py` discovers `/dev/ttyUSB*` and
+`/dev/ttyACM*` automatically. Set `SCAREX_ESP32_PORT` to select a specific
+port and `SCAREX_ESP32_BAUD` to override the default `115200` baud.
+
+| Function | ESP32 GPIO | L298N connection |
+|---|---:|---|
+| Left wheel PWM | 25 | Wheel driver #1 ENA |
+| Left wheel direction | 26, 27 | Wheel driver #1 IN1, IN2 |
+| Right wheel direction | 14, 12 | Wheel driver #1 IN3, IN4 |
+| Right wheel PWM | 13 | Wheel driver #1 ENB |
+| Flap direction | 4, 16 | Flap driver #2 IN1, IN2 |
+| Flap PWM | 17 | Flap driver #2 ENA |
+
+Three left wheels are wired in parallel to OUT1/OUT2 and three right wheels
+to OUT3/OUT4 on wheel driver #1. GPIO12 is an ESP32 boot-strapping pin; the
+firmware drives it LOW immediately during startup. Share ground between the
+ESP32 and both L298N logic grounds, and power motors from a suitable separate
+motor supply (not from the ESP32 or Pi USB rail).
+
+To flash with Arduino IDE, install the Espressif ESP32 board package, select
+the connected ESP32 board and port, then open and upload
+`esp32_firmware/scarex_esp32.ino`. The firmware uses 115200 baud, 8-bit LEDC
+PWM at 18 kHz, a 500 ms command failsafe, PWM ramping, and latched `ESTOP`.
+
+Before moving the chassis, lift all wheels off the ground and run:
+
+```bash
+python hardware_test.py
+```
 
 ---
 
@@ -159,7 +192,9 @@ All parameters are cleanly centralized in two files:
 | `CAMERA_PORT` | `8000` | Port for camera server |
 | `COMMAND_PORT` | `9000` | Port for command server |
 | `WATCHDOG_TIMEOUT` | `3.0` | Seconds without heartbeat before auto-stop |
-| `GPIO_PINS` | Dict | BCM pin definitions for motors, servo, ultrasonic |
+| `GPIO_PINS` | Dict | ESP32 GPIO definitions for wheel and flap L298N drivers |
+| `ESP32_PORT` / `ESP32_BAUD` | env / `115200` | Optional USB serial port override and bridge baud rate |
+| `DEFAULT_DRIVE_SPEED` / `MAX_DRIVE_SPEED` / `FLAP_SPEED` | `160` / `255` / `180` | PWM speed limits for ESP32 motion commands |
 
 ---
 
@@ -215,6 +250,9 @@ python tests/test_stream_and_inference.py
 
 # 3. Test Command Server, Audio, Hardware & Watchdog:
 python tests/test_command_and_safety.py
+
+# 4. Test the Pi-to-ESP32 serial bridge with a fake serial device:
+pytest -q tests/test_esp32_bridge.py
 ```
 
 ---
@@ -233,4 +271,4 @@ python tests/test_command_and_safety.py
 | `Pi Camera: OFFLINE` on dashboard | Pi camera server not running or wrong IP | Verify `PI_IP` in `laptop/config.py` and ensure `camera_server.py` is running on the Pi. |
 | `Raspberry Pi: DISCONNECTED` | Command server not running | Ensure port 9000 is open and `command_server.py` is active. |
 | No sound playing on scare | Missing audio files | Confirm WAV files exist in `raspberry_pi/assets/audio/`. |
-| Motors not moving on Pi | Mock mode active | Install `gpiozero` and verify pin mappings in `raspberry_pi/config.py`. |
+| Motors not moving | Bridge is in mock mode or USB/ESP32 wiring is unavailable | Check `SCAREX_ESP32_PORT`, USB cable, ESP32 flash, and the ESP32 GPIO table above. |

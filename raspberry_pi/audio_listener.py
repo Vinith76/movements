@@ -156,7 +156,10 @@ class BirdAudioListener:
         if status:
             pass
         with self.lock:
-            new_samples = indata[:, 0]
+            new_samples = np.clip(indata[:, 0] * float(os.getenv('SCAREX_MIC_GAIN', 1.0)), -1.0, 1.0)
+            if getattr(self, 'capture_rate', self.sample_rate) != self.sample_rate:
+                from scipy.signal import resample_poly
+                new_samples = resample_poly(new_samples, 147, 320).astype(np.float32)
             n = len(new_samples)
             if n >= self.buffer_size:
                 self.audio_buffer = new_samples[-self.buffer_size:].copy()
@@ -305,10 +308,15 @@ class BirdAudioListener:
 
         self.is_running = True
         try:
+            self.capture_rate = int(os.getenv("SCAREX_MIC_RATE", 48000))
+            mic_dev = os.getenv("SCAREX_MIC_DEVICE")
+            if mic_dev is not None and mic_dev.isdigit():
+                mic_dev = int(mic_dev)
             self.stream = sd.InputStream(
+                device=mic_dev,
                 channels=1,
-                samplerate=self.sample_rate,
-                blocksize=int(self.sample_rate * 0.1),
+                samplerate=self.capture_rate,
+                blocksize=int(self.capture_rate * 0.1),
                 callback=self._audio_callback
             )
             self.stream.start()

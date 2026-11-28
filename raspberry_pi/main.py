@@ -93,7 +93,7 @@ def main():
     print(f"Local mDNS Access:      http://raspberrypi.local:{config.DASHBOARD_PORT}")
     print(f"Camera Mode:            Local Raspberry Pi Capture ({config.CAMERA_SOURCE})")
     print(f"Database:               Persistent SQLite ({config.DB_PATH})")
-    print(f"Hardware Drivers:       {'Mock (Dev/Simulation)' if hardware.is_mock else 'Raspberry Pi 5 GPIO (lgpio)'}")
+    print(f"Hardware Drivers:       {'Mock (Dev/Simulation)' if hardware.is_mock else f'ESP32 USB bridge ({hardware.port})'}")
     print("==========================================================")
 
     # 1. Start Local Camera Pipeline
